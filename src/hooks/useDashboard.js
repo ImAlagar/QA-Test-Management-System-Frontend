@@ -1,36 +1,46 @@
-import { useState, useEffect } from 'react';
-import { dashboardApi } from '../api/dashboardApi';
-import toast from 'react-hot-toast';
+import { useQuery } from "@tanstack/react-query";
 
-export const useDashboard = () => {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [activities, setActivities] = useState([]);
+import {
+  getDashboardStats,
+  getDashboardPerformance,
+  getActivities,
+} from "../api/dashboardApi";
 
-  const fetchStats = async () => {
-    try {
-      const response = await dashboardApi.getStats();
-      setStats(response.data.data);
-    } catch (error) {
-      toast.error('Failed to load dashboard data');
-    } finally {
-      setLoading(false);
-    }
+const useDashboard = () => {
+  const statsQuery = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: getDashboardStats,
+  });
+
+  const performanceQuery = useQuery({
+    queryKey: ["dashboard-performance"],
+    queryFn: getDashboardPerformance,
+  });
+
+  const activitiesQuery = useQuery({
+    queryKey: ["dashboard-activities"],
+    queryFn: () =>
+      getActivities({
+        limit: 20,
+        entityType: "testcase",
+      }),
+  });
+
+  return {
+    stats: statsQuery.data?.data,
+    performance: performanceQuery.data?.data,
+    activities: activitiesQuery.data?.data || [],
+
+    isLoading:
+      statsQuery.isLoading ||
+      performanceQuery.isLoading ||
+      activitiesQuery.isLoading,
+
+    error:
+      statsQuery.error ||
+      performanceQuery.error ||
+      activitiesQuery.error,
   };
-
-  const fetchActivities = async (limit = 20) => {
-    try {
-      const response = await dashboardApi.getActivities({ limit });
-      setActivities(response.data.data);
-    } catch (error) {
-      console.error('Failed to fetch activities:', error);
-    }
-  };
-
-  useEffect(() => {
-    fetchStats();
-    fetchActivities();
-  }, []);
-
-  return { stats, loading, activities, refetch: fetchStats };
 };
+
+export default useDashboard;

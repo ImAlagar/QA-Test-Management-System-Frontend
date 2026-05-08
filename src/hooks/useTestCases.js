@@ -1,77 +1,79 @@
-import { useState, useEffect } from 'react';
-import { testCaseApi } from '../api/testCaseApi';
-import toast from 'react-hot-toast';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export const useTestCases = (filters = {}) => {
-  const [testCases, setTestCases] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
+import {
+  getTestCases,
+  getTestCaseById,
+  createTestCase,
+  updateTestCase,
+  deleteTestCase,
+  executeTestCase,
+  getTestCaseStats,
+} from "../api/testCaseApi";
+
+const useTestCases = (params = {}) => {
+  const queryClient = useQueryClient();
+
+  // GET ALL
+  const testCasesQuery = useQuery({
+    queryKey: ["testcases", params],
+    queryFn: () => getTestCases(params),
   });
 
-  const fetchTestCases = async (params = {}) => {
-    setLoading(true);
-    try {
-      const response = await testCaseApi.getAll({ ...filters, ...params });
-      setTestCases(response.data.data);
-      setPagination(response.data.pagination);
-    } catch (error) {
-      toast.error('Failed to fetch test cases');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // CREATE
+  const createMutation = useMutation({
+    mutationFn: createTestCase,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["testcases"]);
+    },
+  });
 
-  const createTestCase = async (data) => {
-    try {
-      await testCaseApi.create(data);
-      toast.success('Test case created successfully');
-      await fetchTestCases();
-      return true;
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to create test case');
-      return false;
-    }
-  };
+  // UPDATE
+  const updateMutation = useMutation({
+    mutationFn: updateTestCase,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["testcases"]);
+    },
+  });
 
-  const updateTestCase = async (id, data) => {
-    try {
-      await testCaseApi.update(id, data);
-      toast.success('Test case updated successfully');
-      await fetchTestCases();
-      return true;
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update test case');
-      return false;
-    }
-  };
+  // DELETE
+  const deleteMutation = useMutation({
+    mutationFn: deleteTestCase,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["testcases"]);
+    },
+  });
 
-  const deleteTestCase = async (id) => {
-    try {
-      await testCaseApi.delete(id);
-      toast.success('Test case deleted successfully');
-      await fetchTestCases();
-      return true;
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to delete test case');
-      return false;
-    }
-  };
-
-  useEffect(() => {
-    fetchTestCases();
-  }, [filters]);
+  // EXECUTE
+  const executeMutation = useMutation({
+    mutationFn: executeTestCase,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["testcases"]);
+    },
+  });
 
   return {
-    testCases,
-    loading,
-    pagination,
-    createTestCase,
-    updateTestCase,
-    deleteTestCase,
-    fetchTestCases,
+    ...testCasesQuery,
+
+    createTestCase: createMutation.mutateAsync,
+    updateTestCase: updateMutation.mutateAsync,
+    deleteTestCase: deleteMutation.mutateAsync,
+    executeTestCase: executeMutation.mutateAsync,
   };
+};
+
+export default useTestCases;
+
+export const useSingleTestCase = (id) => {
+  return useQuery({
+    queryKey: ["testcase", id],
+    queryFn: () => getTestCaseById(id),
+    enabled: !!id,
+  });
+};
+
+export const useTestCaseStats = () => {
+  return useQuery({
+    queryKey: ["testcase-stats"],
+    queryFn: getTestCaseStats,
+  });
 };

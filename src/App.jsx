@@ -1,31 +1,70 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
-import { AuthProvider } from './context/AuthContext';
-import PrivateRoute from './components/common/PrivateRoute';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import TestCases from './pages/TestCases';
-import Bugs from './pages/Bugs';
-import Layout from './components/layout/Layout';
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Settings from "./pages/Settings";
+import TestCases from "./pages/TestCases";
+import Bugs from "./pages/Bugs";
+
+import Layout from "./components/layout/Layout";
+import PrivateRoute from "./components/common/PrivateRoute";
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <Toaster position="top-right" />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route element={<PrivateRoute />}>
-            <Route element={<Layout />}>
-              <Route path="/" element={<Navigate to="/dashboard" />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/testcases" element={<TestCases />} />
-              <Route path="/bugs" element={<Bugs />} />
-            </Route>
-          </Route>
-        </Routes>
-      </AuthProvider>
-    </Router>
+    <BrowserRouter>
+      <Routes>
+        {/* Public Route */}
+        <Route path="/login" element={<Login />} />
+
+        {/* Dashboard */}
+        <Route
+          path="/"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <Dashboard />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+
+        {/* Test Cases */}
+        <Route
+          path="/test-cases"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <TestCases />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+
+        {/* Bugs */}
+        <Route
+          path="/bugs"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <Bugs />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+
+        {/* Settings */}
+        <Route
+          path="/settings"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <Settings />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

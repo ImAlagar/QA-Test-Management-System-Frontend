@@ -1,51 +1,74 @@
 /* eslint-disable react/prop-types */
-// eslint-disable-next-line no-unused-vars
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { FaTachometerAlt, FaBug, FaClipboardList, FaCog, FaTimes } from 'react-icons/fa';
+/* eslint-disable no-unused-vars */
+// src/components/layout/Sidebar.jsx
+import React from 'react'
+import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import clsx from 'clsx'
 
-const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
-  const navItems = [
-    { path: '/dashboard', name: 'Dashboard', icon: FaTachometerAlt },
-    { path: '/testcases', name: 'Test Cases', icon: FaClipboardList },
-    { path: '/bugs', name: 'Bug Reports', icon: FaBug },
-    { path: '/settings', name: 'Settings', icon: FaCog },
-  ];
+const Sidebar = ({ isOpen, setIsOpen }) => {
+  const { user } = useAuth()
+
+  const menuItems = [
+    { path: '/', icon: '📊', label: 'Dashboard' },
+    { path: '/testcases', icon: '✅', label: 'Test Cases' },
+    { path: '/bugs', icon: '🐛', label: 'Bugs' },
+    { path: '/settings', icon: '⚙️', label: 'Settings' },
+  ]
 
   return (
-    <>
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-20 bg-black bg-opacity-50 lg:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
-      <div className={`fixed inset-y-0 left-0 z-30 w-64 bg-white dark:bg-gray-800 shadow-xl transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-          <div className="flex items-center space-x-3">
-            <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-2 rounded-lg">
-              <FaBug className="text-white text-xl" />
-            </div>
-            <span className="text-lg font-bold text-gray-800 dark:text-white">QA Manager</span>
-          </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-gray-500">
-            <FaTimes />
-          </button>
-        </div>
-        <nav className="mt-6">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) =>
-                `flex items-center px-6 py-3 text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 transition duration-200 ${isActive ? 'bg-blue-50 dark:bg-gray-700 border-r-4 border-blue-600' : ''}`
-              }
-            >
-              <item.icon className="w-5 h-5 mr-3" />
-              <span className="text-sm font-medium">{item.name}</span>
-            </NavLink>
-          ))}
-        </nav>
+    <aside className={clsx(
+      'fixed left-0 top-0 h-full bg-gray-900 text-white transition-all duration-300 z-20',
+      isOpen ? 'w-64' : 'w-20'
+    )}>
+      <div className="flex items-center justify-between p-4 border-b border-gray-700">
+        <h1 className={clsx(
+          'font-bold text-xl transition-all duration-300',
+          !isOpen && 'hidden'
+        )}>
+          QA Test Mgmt
+        </h1>
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="p-1 rounded-lg hover:bg-gray-800 transition-colors"
+        >
+          {isOpen ? '◀' : '▶'}
+        </button>
       </div>
-    </>
-  );
-};
 
-export default Sidebar;
+      <nav className="mt-6">
+        {menuItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            className={({ isActive }) => clsx(
+              'flex items-center px-4 py-3 transition-colors duration-200',
+              isActive ? 'bg-primary-600' : 'hover:bg-gray-800',
+              !isOpen && 'justify-center'
+            )}
+          >
+            <span className="text-xl">{item.icon}</span>
+            {isOpen && <span className="ml-3">{item.label}</span>}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className={clsx(
+        'absolute bottom-0 left-0 right-0 p-4 border-t border-gray-700',
+        !isOpen && 'text-center'
+      )}>
+        {isOpen ? (
+          <div>
+            <p className="text-sm font-medium truncate">{user?.name}</p>
+            <p className="text-xs text-gray-400 truncate">{user?.email}</p>
+            <p className="text-xs text-primary-400 mt-1 capitalize">{user?.role}</p>
+          </div>
+        ) : (
+          <div className="text-xl">👤</div>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+export default Sidebar

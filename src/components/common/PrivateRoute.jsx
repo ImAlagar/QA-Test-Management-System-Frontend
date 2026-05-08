@@ -1,20 +1,20 @@
 /* eslint-disable react/prop-types */
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth';
-import LoadingSpinner from './LoadingSpinner';
+import { Navigate } from "react-router-dom";
+import useAuth from "../../hooks/useAuth";
+import LoadingSpinner from "./LoadingSpinner";
 
 const PrivateRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
-    return <LoadingSpinner fullScreen />;
+    return <LoadingSpinner />;
   }
 
-  if (!user) {
-    return <Navigate to="/login" />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
   }
 
-  return children ? children : <Navigate to="/dashboard" />;
+  return children;
 };
 
 export default PrivateRoute;

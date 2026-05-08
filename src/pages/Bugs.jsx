@@ -1,90 +1,367 @@
-/* eslint-disable no-unused-vars */
-import React, { useState, useEffect } from 'react';
-import { FaPlus, FaEdit, FaTrash, FaSearch } from 'react-icons/fa';
-import axios from 'axios';
-import toast from 'react-hot-toast';
-import LoadingSpinner from '../components/common/LoadingSpinner';
+/* eslint-disable react/prop-types */
+import { useEffect, useState } from "react";
+import useBugs from "../hooks/useBugs";
+import uploadService from "../services/uploadService";
+
+const initialForm = {
+  title: "",
+  description: "",
+  stepsToReproduce: "",
+  severity: "medium",
+  status: "open",
+  environment: "staging",
+};
 
 const Bugs = () => {
-  const [bugs, setBugs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [form, setForm] = useState(initialForm);
+
+  const [editingId, setEditingId] = useState(null);
+
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [previewImages, setPreviewImages] = useState([]);
+  const [uploadedImages, setUploadedImages] = useState([]);
+
+  const {
+    data,
+    isLoading,
+    createBug,
+    updateBug,
+    deleteBug,
+  } = useBugs();
+
+  const bugs = data?.data || [];
 
   useEffect(() => {
-    fetchBugs();
-  }, []);
+    return () => {
+      previewImages.forEach((url) =>
+        URL.revokeObjectURL(url)
+      );
+    };
+  }, [previewImages]);
 
-  const fetchBugs = async () => {
+  const handleChange = (e) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files);
+
+    setSelectedFiles(files);
+
+    const previews = files.map((file) =>
+      URL.createObjectURL(file)
+    );
+
+    setPreviewImages(previews);
+  };
+
+  const uploadScreenshots = async (bugId) => {
+    if (!selectedFiles.length) return [];
+
+    const formData = new FormData();
+
+    selectedFiles.forEach((file) => {
+      formData.append("screenshots", file);
+    });
+
+    formData.append("bugId", bugId);
+
+    const response =
+      await uploadService.uploadMultipleBugScreenshots(
+        formData
+      );
+
+    return response?.data?.data || [];
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
     try {
-      const response = await axios.get('/bugs');
-      setBugs(response.data.data);
+      if (editingId) {
+        await updateBug({
+          id: editingId,
+          data: form,
+        });
+
+        if (selectedFiles.length > 0) {
+          await uploadScreenshots(editingId);
+        }
+
+        setEditingId(null);
+      } else {
+        const response = await createBug(form);
+
+        const bugId = response?.data?.data?.id;
+
+        if (bugId && selectedFiles.length > 0) {
+          await uploadScreenshots(bugId);
+        }
+      }
+
+      setForm(initialForm);
+
+      setSelectedFiles([]);
+      setPreviewImages([]);
+      setUploadedImages([]);
     } catch (error) {
-      toast.error('Failed to fetch bugs');
-    } finally {
-      setLoading(false);
+      console.log(error);
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  const handleEdit = async (bug) => {
+    setEditingId(bug.id);
+
+    setForm({
+      title: bug.title,
+      description: bug.description,
+      stepsToReproduce:
+        bug.stepsToReproduce,
+      severity: bug.severity,
+      status: bug.status,
+      environment: bug.environment,
+    });
+
+    try {
+      const response =
+        await uploadService.getBugScreenshots(
+          bug.id
+        );
+
+      setUploadedImages(
+        response?.data?.data || []
+      );
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (window.confirm("Delete bug?")) {
+      await deleteBug(id);
+    }
+  };
+
+  if (isLoading) return <p>Loading...</p>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bug Reports</h1>
-          <p className="text-gray-600 dark:text-gray-400">Track and manage bugs</p>
-        </div>
-        <button className="bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-blue-700">
-          <FaPlus />
-          <span>Report Bug</span>
-        </button>
-      </div>
+    <div className="space-y-8">
+      {/* FORM */}
+      <div className="bg-white p-6 rounded-2xl shadow">
+        <h2 className="text-2xl font-bold mb-6">
+          {editingId
+            ? "Update Bug"
+            : "Create Bug"}
+        </h2>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-        <div className="relative">
-          <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+        <form
+          onSubmit={handleSubmit}
+          className="grid grid-cols-2 gap-4"
+        >
           <input
             type="text"
-            placeholder="Search bugs..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+            name="title"
+            placeholder="Bug title"
+            value={form.title}
+            onChange={handleChange}
+            className="border p-3 rounded-xl"
+            required
           />
-        </div>
+
+          <select
+            name="severity"
+            value={form.severity}
+            onChange={handleChange}
+            className="border p-3 rounded-xl"
+          >
+            <option>low</option>
+            <option>medium</option>
+            <option>high</option>
+            <option>critical</option>
+          </select>
+
+          <textarea
+            name="description"
+            placeholder="Description"
+            value={form.description}
+            onChange={handleChange}
+            className="border p-3 rounded-xl col-span-2"
+            rows={3}
+          />
+
+          <textarea
+            name="stepsToReproduce"
+            placeholder="Steps To Reproduce"
+            value={form.stepsToReproduce}
+            onChange={handleChange}
+            className="border p-3 rounded-xl col-span-2"
+            rows={4}
+          />
+
+          <select
+            name="status"
+            value={form.status}
+            onChange={handleChange}
+            className="border p-3 rounded-xl"
+          >
+            <option>open</option>
+            <option>in-progress</option>
+            <option>resolved</option>
+            <option>closed</option>
+          </select>
+
+          <select
+            name="environment"
+            value={form.environment}
+            onChange={handleChange}
+            className="border p-3 rounded-xl"
+          >
+            <option>development</option>
+            <option>staging</option>
+            <option>production</option>
+          </select>
+
+          {/* IMAGE UPLOAD */}
+          <div className="col-span-2">
+            <label className="block mb-2 font-semibold">
+              Upload Screenshots
+            </label>
+
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={handleFileChange}
+              className="border p-3 rounded-xl w-full"
+            />
+          </div>
+
+          {/* PREVIEW IMAGES */}
+          {previewImages.length > 0 && (
+            <div className="col-span-2">
+              <h3 className="font-semibold mb-3">
+                Preview Images
+              </h3>
+
+              <div className="grid grid-cols-4 gap-4">
+                {previewImages.map(
+                  (image, index) => (
+                    <img
+                      key={index}
+                      src={image}
+                      alt="preview"
+                      className="h-32 w-full object-cover rounded-xl border"
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* EXISTING IMAGES */}
+          {uploadedImages.length > 0 && (
+            <div className="col-span-2">
+              <h3 className="font-semibold mb-3">
+                Uploaded Screenshots
+              </h3>
+
+              <div className="grid grid-cols-4 gap-4">
+                {uploadedImages.map((img) => (
+                  <img
+                    key={img.id}
+                    src={img.url}
+                    alt="uploaded"
+                    className="h-32 w-full object-cover rounded-xl border"
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button className="bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl col-span-2 transition">
+            {editingId
+              ? "Update Bug"
+              : "Create Bug"}
+          </button>
+        </form>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead className="bg-gray-50 dark:bg-gray-700">
+      {/* TABLE */}
+      <div className="bg-white rounded-2xl shadow overflow-hidden">
+        <table className="w-full">
+          <thead className="bg-gray-100">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Title</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="p-4 text-left">
+                Title
+              </th>
+
+              <th>Status</th>
+
+              <th>Severity</th>
+
+              <th>Environment</th>
+
+              <th>Screenshots</th>
+
+              <th>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+
+          <tbody>
             {bugs.map((bug) => (
-              <tr key={bug.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                <td className="px-6 py-4">
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{bug.title}</div>
+              <tr
+                key={bug.id}
+                className="border-t hover:bg-gray-50"
+              >
+                <td className="p-4">
+                  {bug.title}
                 </td>
-                <td className="px-6 py-4">
-                  <span className={`px-2 py-1 text-xs rounded-full ${
-                    bug.status === 'resolved' ? 'bg-green-100 text-green-800' :
-                    bug.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                    'bg-red-100 text-red-800'
-                  }`}>
+
+                <td>
+                  <span className="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm">
                     {bug.status}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-500">{bug.severity}</td>
-                <td className="px-6 py-4">
-                  <button className="text-blue-600 hover:text-blue-900 mr-3">
-                    <FaEdit />
+
+                <td>{bug.severity}</td>
+
+                <td>{bug.environment}</td>
+
+                <td>
+                  <div className="flex gap-2">
+                    {bug.screenshots
+                      ?.slice(0, 2)
+                      .map((img) => (
+                        <img
+                          key={img.id}
+                          src={img.url}
+                          alt=""
+                          className="h-12 w-12 rounded-lg object-cover border"
+                        />
+                      ))}
+                  </div>
+                </td>
+
+                <td className="space-x-2">
+                  <button
+                    onClick={() =>
+                      handleEdit(bug)
+                    }
+                    className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded-lg"
+                  >
+                    Edit
                   </button>
-                  <button className="text-red-600 hover:text-red-900">
-                    <FaTrash />
+
+                  <button
+                    onClick={() =>
+                      handleDelete(bug.id)
+                    }
+                    className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg"
+                  >
+                    Delete
                   </button>
                 </td>
               </tr>

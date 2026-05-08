@@ -1,13 +1,25 @@
-import axiosInstance from './axiosConfig';
+import axiosInstance from "./axiosConfig";
 
-export const bugApi = {
-  getAll: (params) => axiosInstance.get('/bugs', { params }),
-  getById: (id) => axiosInstance.get(`/bugs/${id}`),
-  create: (data) => axiosInstance.post('/bugs', data),
-  update: (id, data) => axiosInstance.put(`/bugs/${id}`, data),
-  delete: (id) => axiosInstance.delete(`/bugs/${id}`),
-  assign: (id, assignedTo) => axiosInstance.put(`/bugs/${id}/assign`, { assignedTo }),
-  changeStatus: (id, status, resolutionNotes) => 
-    axiosInstance.put(`/bugs/${id}/status`, { status, resolutionNotes }),
-  getStats: () => axiosInstance.get('/bugs/stats/summary'),
+export const getBugs = async () => {
+  const response = await axiosInstance.get("/bugs");
+
+  return response.data;
+};
+
+export const createBug = async (data) => {
+  const response = await axiosInstance.post("/bugs", data);
+
+  return response.data;
+};
+
+export const updateBug = async ({ id, data }) => {
+  const response = await axiosInstance.put(`/bugs/${id}`, data);
+
+  return response.data;
+};
+
+export const deleteBug = async (id) => {
+  const response = await axiosInstance.delete(`/bugs/${id}`);
+
+  return response.data;
 };
